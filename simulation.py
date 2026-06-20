@@ -1,100 +1,30 @@
-import math
-import random
 from classes import Ball
+from engine import Arena
 
 
-# ── Core simulation (no pygame) ────────────────────────────────────────────────
+# ── Core simulation (uses engine.py logic) ────────────────────────────────────
 
 def simulate_fight(max_ticks: int = 200_000) -> dict:
-    arena_left, arena_right = 50, 550
-    arena_top, arena_bottom = 50, 550
+    # Initialize Arena
+    arena = Arena(left=50, top=50, right=750, bottom=750)
 
-    ball_a = Ball(x=200, y=300, radius=43, hp=250, dmg=10, vx=0.2,  vy=0.2)
-    ball_b = Ball(x=400, y=300, radius=43, hp=250, dmg=10, vx=-0.2, vy=0.2)
+    # Create our two test subjects (starting speeds lowered slightly)
+    ball_a = Ball(x=200, y=300, radius=43, hp=250, dmg=10, vx=0.1, vy=0.1, hits=0, angle=0, spin=1, last_hit=0,
+                  knife_length=0, last_damaged=0)
+    ball_b = Ball(x=400, y=300, radius=43, hp=250, dmg=10, vx=-0.1, vy=0.1, hits=0, angle=0, spin=1, last_hit=0,
+                  knife_length=50, last_damaged=0)
 
-    a_hits = 0
-    b_hits = 0
-    spin    = 1
-    angle   = 0.0
-    last_knife_hit = 0   # replaces pygame.time.get_ticks()
+    arena.add_ball(ball_a)
+    arena.add_ball(ball_b)
 
     for tick in range(max_ticks):
-        # ── move ──────────────────────────────────────────────────────────────
-        ball_a.x += ball_a.vx;  ball_a.y += ball_a.vy
-        ball_b.x += ball_b.vx;  ball_b.y += ball_b.vy
+        # The 'tick' acts as our current_time in milliseconds for the knife cooldown
+        arena.update(tick)
 
-        # ── knife tip ─────────────────────────────────────────────────────────
-        knife_length = 50
-        tip_x = ball_b.x + math.cos(angle) * (ball_b.radius + knife_length)
-        tip_y = ball_b.y + math.sin(angle) * (ball_b.radius + knife_length)
-        knife_x = ball_b.x + math.cos(angle) * ball_b.radius
-        knife_y = ball_b.y + math.sin(angle) * ball_b.radius
-        angle += 0.005 * spin
-
-        # ── arena bounce ──────────────────────────────────────────────────────
-        if ball_a.x - ball_a.radius <= arena_left  or ball_a.x + ball_a.radius >= arena_right:
-            ball_a.vx *= -1
-        if ball_a.y - ball_a.radius <= arena_top   or ball_a.y + ball_a.radius >= arena_bottom:
-            ball_a.vy *= -1
-        if ball_b.x - ball_b.radius <= arena_left  or ball_b.x + ball_b.radius >= arena_right:
-            ball_b.vx *= -1
-        if ball_b.y - ball_b.radius <= arena_top   or ball_b.y + ball_b.radius >= arena_bottom:
-            ball_b.vy *= -1
-
-        # ── combat ────────────────────────────────────────────────────────────
-        dx = ball_b.x - ball_a.x
-        dy = ball_b.y - ball_a.y
-        distance = math.hypot(dx, dy)
-
-        ix = ball_a.x - tip_x
-        iy = ball_a.y - tip_y
-        dist = math.hypot(ix, iy)
-
-        if not ball_a.is_dead() and not ball_b.is_dead():
-            # ball-to-ball collision
-            if distance < ball_a.radius + ball_b.radius:
-                ball_a.vx *= -1;  ball_a.vy *= -1
-                ball_b.vx *= -1;  ball_b.vy *= -1
-                ball_a.vx += random.uniform(0.1, 0.2) - random.uniform(0.1, 0.2)
-                ball_a.vy += random.uniform(0.1, 0.2) - random.uniform(0.1, 0.2)
-                ball_b.vx += random.uniform(0.1, 0.2) - random.uniform(0.1, 0.2)
-                ball_b.vy += random.uniform(0.1, 0.2) - random.uniform(0.1, 0.2)
-                ball_b.attack(ball_a)
-                ball_a.attack(ball_b)
-                a_hits += 1
-                ball_b.hp += 0.15 * ball_b.dmg   # B heals on collision
-                b_hits += 1
-
-            # knife-stab: cooldown of 300 ticks (same logic as 300 ms at ~1 tick/ms)
-            if dist < ball_a.radius and tick - last_knife_hit > 300:
-                nx = ix / dist if dist > 0 else 0
-                ny = iy / dist if dist > 0 else 0
-                ball_a.vx += nx * 1.05
-                ball_a.vy += ny * 1.05
-                spin *= -1
-                last_knife_hit = tick
-
-        # ── damage scaling ────────────────────────────────────────────────────
-        ball_a.dmg = 5 * (2 ** a_hits)
-        ball_b.dmg = 20 + b_hits * 5
-
-        # ── speed clamp ───────────────────────────────────────────────────────
-        max_speed = 1.5
-        min_speed = 0.3
-        for ball in (ball_a, ball_b):
-            speed = math.hypot(ball.vx, ball.vy)
-            if speed == 0:
-                continue
-            if speed > max_speed:
-                ball.vx = ball.vx / speed * max_speed
-                ball.vy = ball.vy / speed * max_speed
-            elif speed < min_speed:
-                ball.vx = ball.vx / speed * min_speed
-                ball.vy = ball.vy / speed * min_speed
-
-        # ── check for end ─────────────────────────────────────────────────────
+        # ── Check for end condition ──
         a_dead = ball_a.is_dead()
         b_dead = ball_b.is_dead()
+
         if a_dead or b_dead:
             if a_dead and b_dead:
                 winner = "Draw"
@@ -102,21 +32,20 @@ def simulate_fight(max_ticks: int = 200_000) -> dict:
                 winner = "B"
             else:
                 winner = "A"
+
             return dict(
                 winner=winner, ticks=tick,
                 a_hp=max(0, ball_a.hp), b_hp=max(0, ball_b.hp),
-                a_hits=a_hits, b_hits=b_hits,
-                a_dmg=ball_a.dmg,  b_dmg=ball_b.dmg,
+                a_hits=ball_a.hits, b_hits=ball_b.hits,  # Now grabbing hits directly from the ball objects
+                a_dmg=ball_a.dmg, b_dmg=ball_b.dmg,
             )
 
     return dict(
         winner="Timeout", ticks=max_ticks,
         a_hp=ball_a.hp, b_hp=ball_b.hp,
-        a_hits=a_hits, b_hits=b_hits,
+        a_hits=ball_a.hits, b_hits=ball_b.hits,
         a_dmg=ball_a.dmg, b_dmg=ball_b.dmg,
     )
-
-
 # ── Statistics ─────────────────────────────────────────────────────────────────
 
 def run_simulations(n: int = 100) -> None:
