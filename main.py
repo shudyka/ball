@@ -13,8 +13,8 @@ font = pygame.font.SysFont(None, 60)
 angle = 0
 arena_left, arena_right = 50, 550
 arena_top, arena_bottom = 50, 550
-ball_a = Ball(x=200, y=300, radius=43, hp=2500, dmg=10, vx=0.2, vy=0.2)
-ball_b = Ball(x=400, y=300, radius=43, hp=2500, dmg=10, vx=-0.2, vy=0.2)
+ball_a = Ball(x=200, y=300, radius=43, hp=250, dmg=10, vx=0.2, vy=0.2)
+ball_b = Ball(x=400, y=300, radius=43, hp=250, dmg=10, vx=-0.2, vy=0.2)
 a_hits = 0
 b_hits = 0
 spin = 1
