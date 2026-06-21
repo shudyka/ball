@@ -1,5 +1,6 @@
 import pygame
 import math
+import random
 from classes import Ball
 from engine import Arena
 
@@ -11,14 +12,43 @@ font = pygame.font.SysFont(None, 60)
 # Initialize Arena
 arena = Arena(left=50, top=50, right=750, bottom=750)
 
-# Create 2 balls (still doing 2 just to verify the refactor works)
-ball_a = Ball(x=200, y=300, radius=43, hp=250, dmg=10, vx=0.2, vy=0.2, hits=0, angle=0, spin=1, last_hit=0,
-              knife_length=0, last_damaged=0)
-ball_b = Ball(x=400, y=300, radius=43, hp=250, dmg=10, vx=-0.2, vy=0.2, hits=0, angle=0, spin=1, last_hit=0,
-              knife_length=50, last_damaged=0)
+num_balls = 10
+ball_radius = 30
+spawned_positions = []  # Keep track of where we've already put balls
 
-arena.add_ball(ball_a)
-arena.add_ball(ball_b)
+for _ in range(num_balls):
+    valid_position = False
+
+    # Keep rolling random coordinates until we find an empty spot
+    while not valid_position:
+        # Pick a spot safely inside the bounds (padding by the radius so they don't spawn in walls)
+        start_x = random.randint(50 + ball_radius, 750 - ball_radius)
+        start_y = random.randint(50 + ball_radius, 750 - ball_radius)
+
+        valid_position = True
+
+        # Check this new spot against every ball we've already placed
+        for px, py in spawned_positions:
+            dist = math.hypot(start_x - px, start_y - py)
+            # If distance is less than two radiuses (plus a 5px buffer), they overlap!
+            if dist < (ball_radius * 2) + 5:
+                valid_position = False
+                break  # Break the inner loop to roll coordinates again
+
+    # If we made it here, the position is safe. Save it.
+    spawned_positions.append((start_x, start_y))
+
+    # Generate the rest of the stats
+    start_vx = random.uniform(-0.5, 0.5)
+    start_vy = random.uniform(-0.5, 0.5)
+    k_len = 30 if random.choice([True, False]) else 0
+
+    new_ball = Ball(
+        x=start_x, y=start_y, radius=ball_radius, hp=500, dmg=10,
+        vx=start_vx, vy=start_vy, hits=0, angle=0, spin=1,
+        last_hit=0, knife_length=k_len, last_damaged=0
+    )
+    arena.add_ball(new_ball)
 
 running = True
 while running:
@@ -40,7 +70,7 @@ while running:
 
         # Draw Ball
         pygame.draw.circle(screen, (200, 200, 200), (int(ball.x), int(ball.y)), int(ball.radius), 3)
-        label = font.render(str(idx), True, (200, 200, 200))  # Replaced "A" and "B" with index numbers
+        label = font.render(str(idx), True, (200, 200, 200))
         screen.blit(label, (int(ball.x) - label.get_width() // 2, int(ball.y) - label.get_height() // 2))
 
         # Draw Knife
@@ -56,7 +86,7 @@ while running:
         bar_height = 6
 
         # Calculate percentage (assuming 250 is the max starting HP)
-        hp_percent = max(0, ball.hp) / 250.0
+        hp_percent = max(0, ball.hp) / 500
 
         # Position the bar slightly above the ball
         bar_x = int(ball.x - bar_width / 2)

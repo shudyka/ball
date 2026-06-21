@@ -15,7 +15,7 @@ class Arena:
         self.balls.append(ball)
 
     def update(self, current_time):
-        # 1. Move balls, handle arena bounds, update spin, and clamp speeds
+        # Move balls, handle arena bounds, update spin, and clamp speeds
         for ball in self.balls:
             if ball.is_dead():
                 continue
@@ -67,13 +67,11 @@ class Arena:
                 if current_time - b2.last_damaged > 500:
                     b1.attack(b2)
                     b1.hits += 1
-                    b1.hp += 0.15 * b1.dmg  # B1 lifesteal
                     b2.last_damaged = current_time
 
                 if current_time - b1.last_damaged > 500:
                     b2.attack(b1)
                     b2.hits += 1
-                    b2.hp += 0.15 * b2.dmg  # B2 lifesteal
                     b1.last_damaged = current_time
 
             # --- Knife Collisions ---
@@ -107,6 +105,6 @@ class Arena:
         for ball in active_balls:
             # Replicating your original logic: Knife wielders scale linearly, bare-fist scales exponentially
             if ball.knife_length == 0:
-                ball.dmg = 5 * (2 ** ball.hits)
+                ball.dmg = 15 * (1.5 ** ball.hits)
             else:
-                ball.dmg = 20 + ball.hits * 5
+                ball.dmg = 50 + ball.hits * 10
